@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: payment-tracker-ingress
+  labels:
+    app: payment-tracker
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  rules:
+    - host: payment-tracker.local
+      http:
+        paths:
+          # Route all API queries and download assets to backend
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: payment-tracker-backend
+                port:
+                  number: 8000
+          # Route base paths and pages to the React/Next.js UI
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: payment-tracker-frontend
+                port:
+                  number: 3000

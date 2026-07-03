@@ -1,0 +1,45 @@
+# Dependency directories
+node_modules/
+/frontend/node_modules/
+venv/
+/backend/venv/
+
+# Build and deployment outputs
+.next/
+/frontend/.next/
+out/
+build/
+dist/
+*.egg-info/
+
+# Environment files and credentials (secrets)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+backend/.env
+frontend/.env
+k8s/secret.yaml  # Exclude secret yaml if it contains real base64 credentials
+
+# Database files (SQLite / local testing)
+*.db
+*.sqlite3
+backend/test_app.db
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# Reports outputs (generated PDFs/CSVs)
+backend/reports/*.pdf
+backend/reports/*.csv
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/

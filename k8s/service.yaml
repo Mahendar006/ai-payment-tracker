@@ -1,0 +1,53 @@
+# 1. Database Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-tracker-db
+  labels:
+    app: payment-tracker
+    component: db
+spec:
+  ports:
+    - port: 5432
+      targetPort: 5432
+      name: postgres
+  selector:
+    app: payment-tracker
+    component: db
+  type: ClusterIP
+---
+# 2. FastAPI Backend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-tracker-backend
+  labels:
+    app: payment-tracker
+    component: backend
+spec:
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http-api
+  selector:
+    app: payment-tracker
+    component: backend
+  type: ClusterIP
+---
+# 3. Next.js Frontend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-tracker-frontend
+  labels:
+    app: payment-tracker
+    component: frontend
+spec:
+  ports:
+    - port: 3000
+      targetPort: 3000
+      name: http-web
+  selector:
+    app: payment-tracker
+    component: frontend
+  type: ClusterIP

@@ -1,0 +1,204 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  labels:
+    app: payment-tracker
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+# 1. PostgreSQL Database Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-tracker-db
+  labels:
+    app: payment-tracker
+    component: db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment-tracker
+      component: db
+  template:
+    metadata:
+      labels:
+        app: payment-tracker
+        component: db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: payment-tracker-config
+                  key: DATABASE_DB
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: payment-tracker-config
+                  key: DATABASE_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: payment-tracker-secrets
+                  key: POSTGRES_PASSWORD
+          ports:
+            - containerPort: 5432
+              name: dbport
+          resources:
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+          volumeMounts:
+            - name: db-storage
+              mountPath: /var/lib/postgresql/data
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - postgres
+                - -d
+                - payment_tracker
+            initialDelaySeconds: 15
+            periodSeconds: 10
+      volumes:
+        - name: db-storage
+          persistentVolumeClaim:
+            claimName: postgres-pvc
+---
+# 2. FastAPI Backend Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-tracker-backend
+  labels:
+    app: payment-tracker
+    component: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment-tracker
+      component: backend
+  template:
+    metadata:
+      labels:
+        app: payment-tracker
+        component: backend
+    spec:
+      containers:
+        - name: backend
+          # Adjust repo and tag based on Docker registry pushes
+          image: payment-tracker-backend:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: payment-tracker-config
+                  key: ENVIRONMENT
+            - name: PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: payment-tracker-config
+                  key: BACKEND_PORT
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: payment-tracker-secrets
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL
+              value: "postgresql://postgres:$(POSTGRES_PASSWORD)@payment-tracker-db:5432/payment_tracker"
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: payment-tracker-secrets
+                  key: ANTHROPIC_API_KEY
+          ports:
+            - containerPort: 8000
+              name: apiport
+          resources:
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /docs
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /docs
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+---
+# 3. Next.js Frontend Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-tracker-frontend
+  labels:
+    app: payment-tracker
+    component: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment-tracker
+      component: frontend
+  template:
+    metadata:
+      labels:
+        app: payment-tracker
+        component: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: payment-tracker-frontend:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: NEXT_PUBLIC_API_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: payment-tracker-config
+                  key: NEXT_PUBLIC_API_URL
+          ports:
+            - containerPort: 3000
+              name: webport
+          resources:
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 20
+            periodSeconds: 10
